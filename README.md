@@ -10,9 +10,6 @@ Trang dự kiến: <https://duongpvhoccntt-star.github.io/KIEMTRA/>
 - Bubble riêng cho học sinh và ScholarBot, hỗ trợ Markdown.
 - Enter để gửi, Shift+Enter để xuống dòng, tự cuộn và khóa gửi khi đang chờ.
 - Câu hỏi gợi ý, trạng thái loading và thông báo lỗi thân thiện.
-- Tư vấn theo từng bước: sở thích → môn thế mạnh → tính cách → môi trường mong muốn → điều kiện và định hướng.
-- Kết quả hiển thị bằng card riêng cho từng ngành, có mức độ phù hợp, môn/kỹ năng, tổ hợp xét tuyển, nghề nghiệp và điểm cần cân nhắc.
-- Có nút so sánh các ngành và yêu cầu AI phân tích sâu hơn một ngành.
 - Gemini `gemini-3.5-flash`, gửi lịch sử đúng role `user`/`model` và system prompt hướng nghiệp tiếng Việt.
 - Khách có thể trò chuyện ngay; đăng nhập email Supabase để lưu nhiều cuộc trò chuyện.
 - Tự đồng bộ cuộc trò chuyện của khách sau khi đăng nhập.
@@ -52,7 +49,7 @@ Project URL mặc định là `https://pxmphdmzpqkuzjwmfuhd.supabase.co`. Có th
 
 ### Database
 
-Migration tại `supabase/migrations/20260802000000_create_chat_history.sql` tạo bảng `conversations`, `messages`, index và RLS. Migration `20260802033000_add_message_metadata.sql` bổ sung metadata JSON để lưu giai đoạn tư vấn và các card ngành. Nếu Supabase CLI đã đăng nhập:
+Migration tại `supabase/migrations/20260802000000_create_chat_history.sql` tạo bảng `conversations`, `messages`, index và RLS. Nếu Supabase CLI đã đăng nhập:
 
 ```bash
 supabase link --project-ref pxmphdmzpqkuzjwmfuhd
@@ -112,8 +109,6 @@ git push origin main
 ## Cấu trúc chính
 
 - `lib/services/gemini_service.dart`: Gemini REST API, system prompt, history, timeout và lỗi.
-- `lib/models/consultation_stage.dart`: các bước thu thập thông tin hướng nghiệp.
-- `lib/models/career_recommendation.dart`: dữ liệu có cấu trúc của một card ngành.
 - `lib/services/supabase_service.dart`: lưu/tải/xóa lịch sử.
 - `lib/providers/`: trạng thái đăng nhập và hội thoại.
 - `lib/screens/`: landing, đăng nhập/đăng ký và chat responsive.

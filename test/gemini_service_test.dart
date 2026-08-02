@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:career_bot/models/chat_message.dart';
-import 'package:career_bot/models/consultation_stage.dart';
 import 'package:career_bot/services/gemini_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -10,34 +9,21 @@ import 'package:http/testing.dart';
 void main() {
   test('gửi yêu cầu bằng model Gemini Flash hiện hành', () async {
     String? requestedPath;
-    Map<String, dynamic>? requestBody;
     final client = MockClient((request) async {
       requestedPath = request.url.path;
-      requestBody = jsonDecode(request.body) as Map<String, dynamic>;
-      return http.Response.bytes(
-        utf8.encode(
-          jsonEncode({
-            'candidates': [
-              {
-                'content': {
-                  'parts': [
-                    {
-                      'text': jsonEncode({
-                        'type': 'question',
-                        'stage': 'interests',
-                        'message':
-                            'Hoạt động nào khiến bạn thấy hứng thú nhất?',
-                        'recommendations': <Object>[],
-                      }),
-                    },
-                  ],
-                },
+      return http.Response(
+        jsonEncode({
+          'candidates': [
+            {
+              'content': {
+                'parts': [
+                  {'text': 'Xin chào!'},
+                ],
               },
-            ],
-          }),
-        ),
+            },
+          ],
+        }),
         200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
     final service = GeminiService(apiKey: 'test-key', client: client);
@@ -46,13 +32,7 @@ void main() {
       ChatMessage(text: 'Xin chào', role: 'user'),
     ]);
 
-    expect(response.message, 'Hoạt động nào khiến bạn thấy hứng thú nhất?');
-    expect(response.stage, ConsultationStage.interests);
-    expect(response.recommendations, isEmpty);
+    expect(response, 'Xin chào!');
     expect(requestedPath, endsWith('/models/gemini-3.5-flash:generateContent'));
-    expect(
-      requestBody?['generationConfig']?['responseFormat']?['text']?['mimeType'],
-      'application/json',
-    );
   });
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/chat_message.dart';
-import '../models/consultation_stage.dart';
 import '../models/conversation.dart';
 import '../services/gemini_service.dart';
 import '../services/supabase_service.dart';
@@ -30,12 +29,6 @@ class ChatProvider extends ChangeNotifier {
   bool get isGeminiConfigured => _geminiService.isConfigured;
   String? get errorMessage => _errorMessage;
   String? get activeConversationId => _activeConversationId;
-  ConsultationStage? get currentStage {
-    for (final message in _messages.reversed) {
-      if (!message.isUser && message.stage != null) return message.stage;
-    }
-    return null;
-  }
 
   Future<void> setUser(String? userId) async {
     if (_userId == userId) return;
@@ -106,12 +99,7 @@ class ChatProvider extends ChangeNotifier {
   Future<void> _requestModelReply() async {
     try {
       final response = await _geminiService.sendMessage(_messages);
-      final modelMessage = ChatMessage(
-        text: response.message,
-        role: 'model',
-        stage: response.stage,
-        recommendations: response.recommendations,
-      );
+      final modelMessage = ChatMessage(text: response, role: 'model');
       _messages.add(modelMessage);
       await _saveIfSignedIn(modelMessage);
     } on GeminiException catch (error) {

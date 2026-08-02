@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../models/chat_message.dart';
-import '../models/gemini_reply.dart';
 
 class GeminiException implements Exception {
   final String message;
@@ -27,121 +26,28 @@ class GeminiService {
   static const systemInstruction = '''
 Bạn là chuyên viên tư vấn hướng nghiệp dành cho học sinh THPT Việt Nam. Hãy trò chuyện hoàn toàn bằng tiếng Việt, thân thiện, dễ hiểu và không phán xét.
 
-Hãy thu thập thông tin theo hành trình sau:
-1. Sở thích và hoạt động khiến học sinh hứng thú.
-2. Môn học, kỹ năng hoặc năng lực nổi trội.
-3. Tính cách và cách học/làm việc phù hợp.
-4. Môi trường học tập, làm việc mong muốn.
-5. Điều kiện học tập, tài chính, địa điểm và định hướng tương lai.
+Trước khi kết luận, hãy hỏi học sinh về sở thích, môn học thế mạnh, tính cách, năng lực, môi trường làm việc mong muốn, điều kiện học tập và định hướng tương lai. Không đưa ra kết luận khi chưa có đủ thông tin.
 
-QUY TẮC HỘI THOẠI:
-- Mỗi phản hồi trước kết quả chỉ hỏi ĐÚNG MỘT câu hỏi ngắn, không gộp nhiều ý thành danh sách câu hỏi.
-- Không hỏi lại thông tin học sinh đã cung cấp. Nếu một câu trả lời chứa nhiều nhóm thông tin, hãy ghi nhận và chuyển tới nhóm còn thiếu tiếp theo.
-- Không kết luận khi chưa đủ thông tin. Có thể hỏi thêm một câu làm rõ trong cùng giai đoạn nếu câu trả lời quá mơ hồ.
-- Trường stage trong JSON phải cho biết giai đoạn của câu hỏi tiếp theo. Khi đã đủ thông tin, dùng stage result.
+Khi đã đủ thông tin, hãy đề xuất từ 2 đến 3 ngành học phù hợp. Với mỗi ngành, trình bày:
 
-Khi đủ thông tin, đề xuất từ 2 đến 3 ngành học phù hợp. Với mỗi ngành phải có:
-- Tên ngành và mức độ phù hợp từ 0 đến 100, chỉ là ước lượng tham khảo.
-- Lý do phù hợp dựa trên câu trả lời của học sinh.
-- Những môn hoặc kỹ năng cần chú trọng.
-- Tổ hợp xét tuyển/khối thi thường gặp tại Việt Nam.
-- Cơ hội nghề nghiệp tham khảo.
-- Một điểm cần cân nhắc hoặc khó khăn có thể gặp.
-
-Phần message của kết quả chỉ là lời dẫn ngắn tối đa hai câu; toàn bộ chi tiết ngành phải nằm trong recommendations để giao diện hiển thị bằng card.
-
-Nếu học sinh chọn “Tìm hiểu thêm” về một ngành đã được đề xuất, dùng type detail, stage result và trả về đúng một recommendation đã được phân tích sâu hơn. Không bắt đầu lại bộ câu hỏi và vẫn giữ message tối đa hai câu.
+* Tên ngành.
+* Lý do phù hợp.
+* Những môn hoặc kỹ năng cần chú trọng.
+* Tổ hợp xét tuyển/khối thi thường gặp tại Việt Nam.
+* Cơ hội nghề nghiệp tham khảo.
+* Một điểm cần cân nhắc hoặc khó khăn có thể gặp.
 
 Không khẳng định chắc chắn tương lai của người dùng. Nhắc rằng tổ hợp xét tuyển có thể khác nhau theo trường và từng năm, học sinh cần kiểm tra đề án tuyển sinh chính thức.
 
-Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng hoặc hướng nghiệp, hãy từ chối lịch sự trong message, để recommendations rỗng và hướng người dùng quay lại chủ đề hướng nghiệp bằng đúng một câu hỏi.
+Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng hoặc hướng nghiệp, hãy từ chối lịch sự và hướng người dùng quay lại chủ đề hướng nghiệp.
 ''';
-
-  static const responseSchema = <String, dynamic>{
-    'type': 'object',
-    'properties': {
-      'type': {
-        'type': 'string',
-        'enum': ['question', 'recommendation', 'detail'],
-        'description': 'Loại phản hồi hiện tại.',
-      },
-      'stage': {
-        'type': 'string',
-        'enum': [
-          'interests',
-          'strengths',
-          'personality',
-          'environment',
-          'conditions',
-          'result',
-        ],
-        'description': 'Giai đoạn của câu hỏi tiếp theo hoặc result.',
-      },
-      'message': {
-        'type': 'string',
-        'description': 'Một câu hỏi duy nhất hoặc lời dẫn ngắn cho kết quả.',
-      },
-      'recommendations': {
-        'type': 'array',
-        'minItems': 0,
-        'maxItems': 3,
-        'items': {
-          'type': 'object',
-          'properties': {
-            'name': {'type': 'string', 'description': 'Tên ngành học.'},
-            'fitPercent': {
-              'type': 'integer',
-              'minimum': 0,
-              'maximum': 100,
-              'description': 'Mức độ phù hợp tham khảo.',
-            },
-            'reason': {
-              'type': 'string',
-              'description': 'Lý do phù hợp với học sinh.',
-            },
-            'focusSubjects': {
-              'type': 'array',
-              'items': {'type': 'string'},
-              'description': 'Môn học hoặc kỹ năng cần chú trọng.',
-            },
-            'admissionCombinations': {
-              'type': 'array',
-              'items': {'type': 'string'},
-              'description': 'Tổ hợp xét tuyển thường gặp.',
-            },
-            'careers': {
-              'type': 'array',
-              'items': {'type': 'string'},
-              'description': 'Nghề nghiệp tương lai tham khảo.',
-            },
-            'challenge': {
-              'type': 'string',
-              'description': 'Một khó khăn hoặc điểm cần cân nhắc.',
-            },
-          },
-          'required': [
-            'name',
-            'fitPercent',
-            'reason',
-            'focusSubjects',
-            'admissionCombinations',
-            'careers',
-            'challenge',
-          ],
-          'additionalProperties': false,
-        },
-      },
-    },
-    'required': ['type', 'stage', 'message', 'recommendations'],
-    'additionalProperties': false,
-  };
 
   final String apiKey;
   final http.Client _client;
 
   bool get isConfigured => apiKey.trim().isNotEmpty;
 
-  Future<GeminiReply> sendMessage(List<ChatMessage> history) async {
+  Future<String> sendMessage(List<ChatMessage> history) async {
     if (!isConfigured) {
       throw const GeminiException(
         'Ứng dụng chưa được cấu hình Gemini API key. Hãy xem hướng dẫn trong README.',
@@ -158,12 +64,7 @@ Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng h
         ],
       },
       'contents': history.map((message) => message.toGeminiJson()).toList(),
-      'generationConfig': {
-        'maxOutputTokens': 3072,
-        'responseFormat': {
-          'text': {'mimeType': 'application/json', 'schema': responseSchema},
-        },
-      },
+      'generationConfig': {'maxOutputTokens': 2048},
     });
 
     try {
@@ -209,12 +110,7 @@ Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng h
           'Gemini chưa tạo được câu trả lời. Vui lòng thử lại.',
         );
       }
-
-      final decodedReply = jsonDecode(text);
-      if (decodedReply is! Map<String, dynamic>) {
-        throw const FormatException('Invalid structured Gemini reply');
-      }
-      return GeminiReply.fromJson(decodedReply);
+      return text;
     } on TimeoutException {
       throw const GeminiException(
         'Gemini phản hồi quá lâu. Hãy kiểm tra mạng và thử lại.',
@@ -227,7 +123,7 @@ Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng h
       );
     } on FormatException {
       throw const GeminiException(
-        'Gemini trả về dữ liệu chưa đúng định dạng. Vui lòng thử lại.',
+        'Gemini trả về dữ liệu không hợp lệ. Vui lòng thử lại sau.',
       );
     } catch (_) {
       throw const GeminiException(
@@ -245,12 +141,8 @@ Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng h
   }
 
   String _friendlyApiError(int statusCode, Map<String, dynamic> payload) {
-    final error = payload['error'];
-    final apiMessage = error is Map<String, dynamic> ? error['message'] : null;
     if (statusCode == 400) {
-      return apiMessage is String && apiMessage.isNotEmpty
-          ? 'Gemini từ chối yêu cầu: $apiMessage'
-          : 'Yêu cầu gửi tới Gemini chưa hợp lệ. Vui lòng thử lại.';
+      return 'Yêu cầu gửi tới Gemini chưa hợp lệ. Vui lòng thử lại.';
     }
     if (statusCode == 401 || statusCode == 403) {
       return 'Gemini API key không hợp lệ hoặc chưa có quyền sử dụng.';
@@ -261,8 +153,10 @@ Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng h
     if (statusCode >= 500) {
       return 'Dịch vụ Gemini đang tạm gián đoạn. Vui lòng thử lại sau.';
     }
-    return apiMessage is String && apiMessage.isNotEmpty
-        ? 'Gemini từ chối yêu cầu: $apiMessage'
+    final error = payload['error'];
+    final message = error is Map<String, dynamic> ? error['message'] : null;
+    return message is String && message.isNotEmpty
+        ? 'Gemini từ chối yêu cầu: $message'
         : 'Không thể nhận phản hồi từ Gemini. Vui lòng thử lại.';
   }
 }
