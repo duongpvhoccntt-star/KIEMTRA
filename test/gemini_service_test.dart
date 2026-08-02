@@ -50,9 +50,14 @@ void main() {
     expect(response.stage, ConsultationStage.interests);
     expect(response.recommendations, isEmpty);
     expect(requestedPath, endsWith('/models/gemini-3.5-flash:generateContent'));
+    final responseMimeType =
+        requestBody?['generationConfig']?['responseFormat']?['text']?['mimeType'];
     expect(
-      requestBody?['generationConfig']?['responseFormat']?['text']?['mimeType'],
-      'application/json',
+      responseMimeType,
+      'APPLICATION_JSON',
+      reason:
+          'Gemini v1beta TextResponseFormat.mimeType chỉ nhận enum '
+          'APPLICATION_JSON, không nhận application/json.',
     );
   });
 }

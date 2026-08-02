@@ -161,7 +161,7 @@ Nếu câu hỏi nằm ngoài phạm vi học tập, ngành nghề, kỹ năng h
       'generationConfig': {
         'maxOutputTokens': 3072,
         'responseFormat': {
-          'text': {'mimeType': 'application/json', 'schema': responseSchema},
+          'text': {'mimeType': 'APPLICATION_JSON', 'schema': responseSchema},
         },
       },
     });
