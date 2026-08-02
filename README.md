@@ -10,7 +10,7 @@ Trang dự kiến: <https://duongpvhoccntt-star.github.io/KIEMTRA/>
 - Bubble riêng cho học sinh và ScholarBot, hỗ trợ Markdown.
 - Enter để gửi, Shift+Enter để xuống dòng, tự cuộn và khóa gửi khi đang chờ.
 - Câu hỏi gợi ý, trạng thái loading và thông báo lỗi thân thiện.
-- Gemini `gemini-2.5-flash`, gửi lịch sử đúng role `user`/`model` và system prompt hướng nghiệp tiếng Việt.
+- Gemini `gemini-3.5-flash`, gửi lịch sử đúng role `user`/`model` và system prompt hướng nghiệp tiếng Việt.
 - Khách có thể trò chuyện ngay; đăng nhập email Supabase để lưu nhiều cuộc trò chuyện.
 - Tự đồng bộ cuộc trò chuyện của khách sau khi đăng nhập.
 - GitHub Actions tự kiểm tra, build và deploy GitHub Pages khi push lên `main`.

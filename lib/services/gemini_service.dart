@@ -20,7 +20,7 @@ class GeminiService {
     http.Client? client,
   }) : _client = client ?? http.Client();
 
-  static const model = 'gemini-2.5-flash';
+  static const model = 'gemini-3.5-flash';
   static const _timeout = Duration(seconds: 30);
 
   static const systemInstruction = '''
