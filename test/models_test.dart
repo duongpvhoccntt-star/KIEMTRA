@@ -6,11 +6,12 @@ void main() {
   test('ChatMessage instantiation and properties', () {
     final msg = ChatMessage(
       text: 'Hello',
-      isUser: true,
+      role: 'user',
       timestamp: DateTime(2026, 8, 2),
     );
     expect(msg.text, equals('Hello'));
     expect(msg.isUser, isTrue);
+    expect(msg.toGeminiJson()['role'], equals('user'));
   });
 
   test('CareerSummary instantiation and properties', () {
