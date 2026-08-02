@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
+import '../models/career_recommendation.dart';
 import '../models/chat_message.dart';
+import '../models/consultation_stage.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../ui/app_theme.dart';
@@ -169,6 +171,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         onRetry: chat.retryLastMessage,
                         onDismiss: chat.clearError,
                       ),
+                    if (chat.currentStage != null)
+                      _ConsultationProgress(stage: chat.currentStage!),
                     Expanded(
                       child: chat.isLoadingHistory
                           ? const Center(child: CircularProgressIndicator())
@@ -177,6 +181,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               messages: chat.messages,
                               isSending: chat.isSending,
                               onSuggestion: _sendSuggestion,
+                              onFollowUp: _sendSuggestion,
                             ),
                     ),
                     _Composer(
@@ -202,12 +207,14 @@ class _MessageList extends StatelessWidget {
     required this.messages,
     required this.isSending,
     required this.onSuggestion,
+    required this.onFollowUp,
   });
 
   final ScrollController controller;
   final List<ChatMessage> messages;
   final bool isSending;
   final ValueChanged<String> onSuggestion;
+  final ValueChanged<String> onFollowUp;
 
   static const suggestions = [
     'Mình thích Toán và Tin học, nên tìm hiểu ngành nào?',
@@ -270,16 +277,17 @@ class _MessageList extends StatelessWidget {
       itemCount: messages.length + (isSending ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == messages.length) return const _LoadingBubble();
-        return _MessageBubble(message: messages[index]);
+        return _MessageBubble(message: messages[index], onFollowUp: onFollowUp);
       },
     );
   }
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({required this.message, required this.onFollowUp});
 
   final ChatMessage message;
+  final ValueChanged<String> onFollowUp;
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +295,9 @@ class _MessageBubble extends StatelessWidget {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: BoxConstraints(
+          maxWidth: message.hasRecommendations ? 1080 : 760,
+        ),
         child: Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: Row(
@@ -344,6 +354,16 @@ class _MessageBubble extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (message.hasRecommendations) ...[
+                      const SizedBox(height: 14),
+                      _CareerCards(
+                        recommendations: message.recommendations,
+                        onLearnMore: (career) => onFollowUp(
+                          'Hãy giúp mình tìm hiểu thêm về ngành ${career.name}, '
+                          'dựa trên những thông tin mình đã chia sẻ.',
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 5),
                     Text(
                       _formatTime(message.timestamp),
@@ -364,6 +384,464 @@ class _MessageBubble extends StatelessWidget {
 
   String _formatTime(DateTime time) =>
       '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+}
+
+class _ConsultationProgress extends StatelessWidget {
+  const _ConsultationProgress({required this.stage});
+
+  final ConsultationStage stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final isComplete = stage == ConsultationStage.result;
+    final currentStep = isComplete ? 5 : stage.step;
+    return ColoredBox(
+      color: Colors.white,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 940),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      isComplete
+                          ? Icons.check_circle_rounded
+                          : Icons.explore_outlined,
+                      size: 19,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isComplete
+                            ? 'Đã hoàn tất hành trình tư vấn'
+                            : 'Bước $currentStep/5 • ${stage.label}',
+                        style: const TextStyle(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value: isComplete ? 1 : currentStep / 5,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(99),
+                  backgroundColor: AppColors.surfaceSoft,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CareerCards extends StatelessWidget {
+  const _CareerCards({
+    required this.recommendations,
+    required this.onLearnMore,
+  });
+
+  final List<CareerRecommendation> recommendations;
+  final ValueChanged<CareerRecommendation> onLearnMore;
+
+  void _showComparison(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(18),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980, maxHeight: 680),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'So sánh các ngành',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Đóng',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (
+                            var index = 0;
+                            index < recommendations.length;
+                            index++
+                          ) ...[
+                            SizedBox(
+                              width: 280,
+                              child: _ComparisonColumn(
+                                career: recommendations[index],
+                              ),
+                            ),
+                            if (index < recommendations.length - 1)
+                              const SizedBox(width: 14),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useColumns =
+            constraints.maxWidth >= 720 && recommendations.length > 1;
+        final cardWidth = useColumns
+            ? (constraints.maxWidth - 14) / 2
+            : constraints.maxWidth;
+        return Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [
+            for (final career in recommendations)
+              SizedBox(
+                width: cardWidth,
+                child: _CareerCard(
+                  career: career,
+                  onCompare: () => _showComparison(context),
+                  onLearnMore: () => onLearnMore(career),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CareerCard extends StatelessWidget {
+  const _CareerCard({
+    required this.career,
+    required this.onCompare,
+    required this.onLearnMore,
+  });
+
+  final CareerRecommendation career;
+  final VoidCallback onCompare;
+  final VoidCallback onLearnMore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: Color(0xFFDDE1F7)),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    career.name,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _FitBadge(percent: career.fitPercent),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+              value: career.fitPercent / 100,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(99),
+              backgroundColor: AppColors.surfaceSoft,
+            ),
+            const SizedBox(height: 18),
+            _CardSection(
+              icon: Icons.favorite_outline_rounded,
+              title: 'Vì sao phù hợp',
+              child: Text(career.reason),
+            ),
+            _CardSection(
+              icon: Icons.menu_book_outlined,
+              title: 'Môn và kỹ năng cần chú trọng',
+              child: _TagWrap(items: career.focusSubjects),
+            ),
+            _CardSection(
+              icon: Icons.fact_check_outlined,
+              title: 'Tổ hợp xét tuyển thường gặp',
+              child: _TagWrap(items: career.admissionCombinations),
+            ),
+            _CardSection(
+              icon: Icons.work_outline_rounded,
+              title: 'Nghề nghiệp tương lai',
+              child: _BulletList(items: career.careers),
+            ),
+            _CardSection(
+              icon: Icons.warning_amber_rounded,
+              title: 'Điểm cần cân nhắc',
+              child: Text(career.challenge),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onCompare,
+                  icon: const Icon(Icons.compare_arrows_rounded, size: 18),
+                  label: const Text('So sánh ngành'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: onLearnMore,
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: const Text('Tìm hiểu thêm'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FitBadge extends StatelessWidget {
+  const _FitBadge({required this.percent});
+
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F8F4),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Text(
+          '$percent% phù hợp',
+          style: const TextStyle(
+            color: Color(0xFF087A68),
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardSection extends StatelessWidget {
+  const _CardSection({
+    required this.icon,
+    required this.title,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: AppColors.primary),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          DefaultTextStyle(
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 14,
+              height: 1.45,
+            ),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TagWrap extends StatelessWidget {
+  const _TagWrap({required this.items});
+
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: [
+        for (final item in items)
+          Chip(
+            label: Text(item),
+            visualDensity: VisualDensity.compact,
+            backgroundColor: AppColors.surfaceSoft,
+            side: BorderSide.none,
+          ),
+      ],
+    );
+  }
+}
+
+class _BulletList extends StatelessWidget {
+  const _BulletList({required this.items});
+
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('•  '),
+                Expanded(child: Text(item)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ComparisonColumn extends StatelessWidget {
+  const _ComparisonColumn({required this.career});
+
+  final CareerRecommendation career;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              career.name,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            _FitBadge(percent: career.fitPercent),
+            const SizedBox(height: 18),
+            _ComparisonItem(label: 'Lý do', value: career.reason),
+            _ComparisonItem(
+              label: 'Môn/kỹ năng',
+              value: career.focusSubjects.join(', '),
+            ),
+            _ComparisonItem(
+              label: 'Tổ hợp',
+              value: career.admissionCombinations.join(', '),
+            ),
+            _ComparisonItem(
+              label: 'Nghề nghiệp',
+              value: career.careers.join(', '),
+            ),
+            _ComparisonItem(label: 'Cân nhắc', value: career.challenge),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ComparisonItem extends StatelessWidget {
+  const _ComparisonItem({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(value, style: const TextStyle(height: 1.4)),
+        ],
+      ),
+    );
+  }
 }
 
 class _LoadingBubble extends StatelessWidget {

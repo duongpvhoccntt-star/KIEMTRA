@@ -53,6 +53,7 @@ class SupabaseService {
       'user_id': userId,
       'role': message.role,
       'content': message.text,
+      'metadata': message.toMetadataJson(),
       'created_at': message.timestamp.toUtc().toIso8601String(),
     });
     await client
